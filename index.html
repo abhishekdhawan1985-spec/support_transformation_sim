@@ -1,0 +1,2570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arlo Support Simulator</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+const { useState, useEffect } = React;
+
+// Icon Components (replacing lucide-react)
+const IconSearch = ({size = 24, className = '', strokeWidth = 2}) => (
+  <svg className={className} width={size} height={size} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={strokeWidth}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+  </svg>
+);
+
+const IconChevronRight = ({size = 24, className = ''}) => (
+  <svg className={className} width={size} height={size} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+  </svg>
+);
+
+const IconChevronLeft = ({size = 24, className = '', strokeWidth = 2.5}) => (
+  <svg className={className} width={size} height={size} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={strokeWidth}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+  </svg>
+);
+
+const IconMessageCircle = ({size = 24, className = '', fill = 'none'}) => (
+  <svg className={className} width={size} height={size} fill={fill} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+  </svg>
+);
+
+const IconPhone = ({size = 24, className = ''}) => (
+  <svg className={className} width={size} height={size} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+  </svg>
+);
+
+const IconFileText = ({size = 24, className = ''}) => (
+  <svg className={className} width={size} height={size} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+  </svg>
+);
+
+// Alias for component usage
+const Search = IconSearch;
+const ChevronRight = IconChevronRight;
+const ChevronLeft = IconChevronLeft;
+const MessageCircle = IconMessageCircle;
+const Phone = IconPhone;
+const FileText = IconFileText;
+
+
+function ArloSupportSimulator() {
+  const [currentView, setCurrentView] = useState('settings');
+  const [showDrawer, setShowDrawer] = useState(false);
+  const [selectedIssue, setSelectedIssue] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [selectedArticle, setSelectedArticle] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const [inCall, setInCall] = useState(false);
+  const [callDuration, setCallDuration] = useState(0);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [showChatDrawer, setShowChatDrawer] = useState(false);
+  const [inChat, setInChat] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [isAgentTyping, setIsAgentTyping] = useState(false);
+  const [isTransferring, setIsTransferring] = useState(false);
+  const [isLiveAgent, setIsLiveAgent] = useState(false);
+  const [selectedDevice, setSelectedDevice] = useState(null);
+  const [selectedIssueType, setSelectedIssueType] = useState(null);
+  const [showDeviceBubbles, setShowDeviceBubbles] = useState(false);
+  const [showIssueBubbles, setShowIssueBubbles] = useState(false);
+  const [formData, setFormData] = useState({
+    product: [],
+    issue: ''
+  });
+
+  const searchRecommendations = [
+    { title: 'Camera keeps going offline', emoji: '📷', content: 'camera-offline', keywords: ['offline', 'disconnect', 'connection', 'wifi', 'camera'] },
+    { title: 'Not receiving notifications', emoji: '🔔', content: 'notifications', keywords: ['notification', 'alert', 'push', 'notify', 'bell'] },
+    { title: 'Battery draining quickly', emoji: '🔋', content: 'battery', keywords: ['battery', 'drain', 'power', 'charge', 'charging'] },
+    { title: 'Setup and QR code issues', emoji: '⚙️', content: 'setup', keywords: ['setup', 'qr', 'code', 'install', 'configure', 'scan'] },
+    { title: 'Video recording not working', emoji: '🎥', content: 'recording', keywords: ['record', 'video', 'recording', 'footage', 'clip'] },
+    { title: 'Motion detection problems', emoji: '👁️', content: 'motion', keywords: ['motion', 'detect', 'sensor', 'movement'] },
+    { title: 'App login issues', emoji: '🔐', content: 'login', keywords: ['login', 'password', 'account', 'sign in', 'authentication'] },
+    { title: 'Poor video quality', emoji: '📹', content: 'quality', keywords: ['quality', 'blurry', 'pixelated', 'resolution', 'clear'] },
+  ];
+
+  const getFilteredRecommendations = () => {
+    if (!searchQuery.trim()) return [];
+    const query = searchQuery.toLowerCase();
+    return searchRecommendations.filter(rec => 
+      rec.title.toLowerCase().includes(query) ||
+      rec.keywords.some(keyword => keyword.includes(query))
+    );
+  };
+
+  const renderChatScreen = () => (
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* Chat Header */}
+      <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-3">
+        <button 
+          onClick={() => {
+            setInChat(false);
+            setChatMessages([]);
+            setIsLiveAgent(false);
+            setIsTransferring(false);
+            setSelectedDevice(null);
+            setSelectedIssueType(null);
+            setShowDeviceBubbles(false);
+            setShowIssueBubbles(false);
+          }}
+          className="p-2 -ml-2"
+        >
+          <ChevronLeft size={28} className="text-teal-700" strokeWidth={2.5} />
+        </button>
+        
+        <div className="w-10 h-10 bg-teal-700 rounded-full flex items-center justify-center">
+          <span className="text-white font-semibold text-sm">{isLiveAgent ? 'MC' : 'AI'}</span>
+        </div>
+        
+        <div className="flex-1">
+          <h2 className="font-semibold text-lg">{isLiveAgent ? 'Michael Chen' : 'Arlo AI Assist'}</h2>
+          <p className="text-xs text-gray-600">
+            {isLiveAgent ? 'Live Agent • Arlo Support' : 'AI Support Assistant'}
+            {isTransferring && <span className="ml-2 text-teal-600">🔄 Transferring...</span>}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isLiveAgent && (
+            <button 
+              onClick={() => {
+                // Add a message to chat about the call
+                setChatMessages(prev => {
+                  const callMessage = {
+                    id: prev.length + 1,
+                    sender: 'agent',
+                    text: "I'm going to call you now to better assist you. Please answer your phone.",
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                  };
+                  return [...prev, callMessage];
+                });
+                
+                // Show system message
+                setTimeout(() => {
+                  setChatMessages(prev => {
+                    const systemMessage = {
+                      id: prev.length + 1,
+                      sender: 'system',
+                      text: "📞 Initiating call...",
+                      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    };
+                    return [...prev, systemMessage];
+                  });
+                  
+                  // Transition to call after a brief delay
+                  setTimeout(() => {
+                    setInChat(false);
+                    setInCall(true);
+                  }, 1500);
+                }, 500);
+              }}
+              className="p-2 bg-teal-600 text-white rounded-full hover:bg-teal-700 transition"
+              title="Call Me"
+            >
+              <Phone size={20} />
+            </button>
+          )}
+          <button className="p-2">
+            <svg className="w-6 h-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      {/* Chat Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {chatMessages.map((message) => {
+          // System messages (transfer notifications)
+          if (message.sender === 'system') {
+            return (
+              <div key={message.id} className="flex justify-center">
+                <div className="bg-blue-50 border border-blue-200 rounded-full px-4 py-2">
+                  <p className="text-sm text-blue-700 text-center">{message.text}</p>
+                </div>
+              </div>
+            );
+          }
+          
+          return (
+            <div key={message.id} className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div className={`max-w-[75%] ${message.sender === 'user' ? 'order-2' : 'order-1'}`}>
+                {message.sender === 'agent' && (
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="w-6 h-6 bg-teal-700 rounded-full flex items-center justify-center">
+                      <span className="text-white font-semibold text-xs">{isLiveAgent ? 'MC' : 'AI'}</span>
+                    </div>
+                    <span className="text-xs text-gray-500">{message.timestamp}</span>
+                  </div>
+                )}
+                <div className={`rounded-2xl px-4 py-3 ${
+                  message.sender === 'user' 
+                    ? 'bg-teal-600 text-white rounded-br-sm' 
+                    : 'bg-white text-gray-800 rounded-bl-sm shadow-sm'
+                }`}>
+                  <div className="text-sm whitespace-pre-wrap">
+                    {message.sender === 'agent' ? (
+                      <div className="prose prose-sm max-w-none">
+                        {message.text.split('\n').map((line, idx) => {
+                          // Handle bold text **text**
+                          let processedLine = line;
+                          processedLine = processedLine.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                          // Handle bullet points
+                          if (line.trim().startsWith('•') || line.trim().startsWith('-')) {
+                            return <div key={idx} className="my-1" dangerouslySetInnerHTML={{__html: processedLine}} />;
+                          }
+                          // Handle numbered lists
+                          if (/^\d+\./.test(line.trim())) {
+                            return <div key={idx} className="my-1" dangerouslySetInnerHTML={{__html: processedLine}} />;
+                          }
+                          // Handle headers (lines starting with **)
+                          if (line.trim().startsWith('**') && line.trim().endsWith('**')) {
+                            return <div key={idx} className="font-semibold my-2" dangerouslySetInnerHTML={{__html: processedLine}} />;
+                          }
+                          // Regular text
+                          if (line.trim() === '') {
+                            return <br key={idx} />;
+                          }
+                          return <div key={idx} className="my-1" dangerouslySetInnerHTML={{__html: processedLine}} />;
+                        })}
+                      </div>
+                    ) : (
+                      <p>{message.text}</p>
+                    )}
+                  </div>
+                </div>
+                {message.sender === 'user' && (
+                  <div className="text-right mt-1">
+                    <span className="text-xs text-gray-500">{message.timestamp}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Typing Indicator */}
+        {isAgentTyping && (
+          <div className="flex justify-start">
+            <div className="max-w-[75%]">
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-6 h-6 bg-teal-700 rounded-full flex items-center justify-center">
+                  <span className="text-white font-semibold text-xs">{isLiveAgent ? 'MC' : 'SA'}</span>
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">
+                <div className="flex gap-1">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Device Selection Bubbles */}
+        {showDeviceBubbles && !selectedDevice && (
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-6 h-6 bg-teal-700 rounded-full flex items-center justify-center">
+                <span className="text-white font-semibold text-xs">AI</span>
+              </div>
+              <span className="text-sm text-gray-600">Which device are you having issues with?</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Arlo Pro 5', value: 'arlo-pro-5' },
+                { label: 'Arlo Pro 4', value: 'arlo-pro-4' },
+                { label: 'Arlo Ultra 2', value: 'arlo-ultra-2' },
+                { label: 'Arlo Essential', value: 'arlo-essential' },
+                { label: 'Video Doorbell', value: 'video-doorbell' },
+                { label: 'Floodlight', value: 'floodlight' },
+                { label: 'Base Station', value: 'base-station' },
+                { label: 'Other', value: 'other' }
+              ].map((device) => (
+                <button
+                  key={device.value}
+                  onClick={() => {
+                    setSelectedDevice(device.value);
+                    setShowDeviceBubbles(false);
+                    // Add user message
+                    const userMsg = {
+                      id: chatMessages.length + 1,
+                      sender: 'user',
+                      text: device.label,
+                      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    };
+                    setChatMessages(prev => [...prev, userMsg]);
+                    
+                    // Show agent response and issue bubbles
+                    setTimeout(() => {
+                      setIsAgentTyping(true);
+                      setTimeout(() => {
+                        setIsAgentTyping(false);
+                        const agentMsg = {
+                          id: chatMessages.length + 2,
+                          sender: 'agent',
+                          text: `Got it! You're having issues with your ${device.label}.`,
+                          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        };
+                        setChatMessages(prev => [...prev, agentMsg]);
+                        
+                        setTimeout(() => {
+                          setShowIssueBubbles(true);
+                        }, 1000);
+                      }, 1500);
+                    }, 500);
+                  }}
+                  className="px-4 py-2 bg-white border-2 border-gray-200 rounded-full text-sm font-medium text-gray-700 hover:border-teal-600 hover:bg-teal-50 transition"
+                >
+                  {device.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Issue Type Selection Bubbles */}
+        {showIssueBubbles && selectedDevice && !selectedIssueType && (
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-6 h-6 bg-teal-700 rounded-full flex items-center justify-center">
+                <span className="text-white font-semibold text-xs">AI</span>
+              </div>
+              <span className="text-sm text-gray-600">What kind of issue are you experiencing?</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: '📷 Camera offline', value: 'offline' },
+                { label: '🔔 Notifications', value: 'notifications' },
+                { label: '🔋 Battery draining', value: 'battery' },
+                { label: '⚙️ Setup issues', value: 'setup' },
+                { label: '🎥 Recording problems', value: 'recording' },
+                { label: '📹 Video quality', value: 'quality' },
+                { label: '🔐 Login issues', value: 'login' },
+                { label: 'Other issue', value: 'other' }
+              ].map((issue) => (
+                <button
+                  key={issue.value}
+                  onClick={() => {
+                    setSelectedIssueType(issue.value);
+                    setShowIssueBubbles(false);
+                    // Add user message
+                    const userMsg = {
+                      id: chatMessages.length + 1,
+                      sender: 'user',
+                      text: issue.label,
+                      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    };
+                    setChatMessages(prev => [...prev, userMsg]);
+                    
+                    // Show agent response with contextual help
+                    setTimeout(() => {
+                      setIsAgentTyping(true);
+                      setTimeout(() => {
+                        setIsAgentTyping(false);
+                        const aiResponse = generateAIResponse(issue.value, chatMessages);
+                        const agentMsg = {
+                          id: chatMessages.length + 2,
+                          sender: 'agent',
+                          text: aiResponse,
+                          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        };
+                        setChatMessages(prev => [...prev, agentMsg]);
+                      }, 2000);
+                    }, 500);
+                  }}
+                  className="px-4 py-2 bg-white border-2 border-gray-200 rounded-full text-sm font-medium text-gray-700 hover:border-teal-600 hover:bg-teal-50 transition"
+                >
+                  {issue.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Quick Reply Buttons */}
+        {chatMessages.length > 0 && chatMessages.length < 4 && !isLiveAgent && !showDeviceBubbles && !showIssueBubbles && (
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button 
+              onClick={() => sendQuickReply("Yes, I tried that")}
+              className="px-4 py-2 bg-white border border-gray-300 rounded-full text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Yes, I tried that
+            </button>
+            <button 
+              onClick={() => sendQuickReply("No, not yet")}
+              className="px-4 py-2 bg-white border border-gray-300 rounded-full text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              No, not yet
+            </button>
+            <button 
+              onClick={() => sendQuickReply("Need more help")}
+              className="px-4 py-2 bg-white border border-gray-300 rounded-full text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Need more help
+            </button>
+          </div>
+        )}
+
+        {/* Live Agent Call Option */}
+        {isLiveAgent && chatMessages.length > 0 && (
+          <div className="flex justify-center pt-4">
+            <button 
+              onClick={() => {
+                // Add a message to chat about the call
+                setChatMessages(prev => {
+                  const callMessage = {
+                    id: prev.length + 1,
+                    sender: 'agent',
+                    text: "I'm going to call you now to better assist you. Please answer your phone.",
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                  };
+                  return [...prev, callMessage];
+                });
+                
+                // Show system message
+                setTimeout(() => {
+                  setChatMessages(prev => {
+                    const systemMessage = {
+                      id: prev.length + 1,
+                      sender: 'system',
+                      text: "📞 Initiating call...",
+                      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    };
+                    return [...prev, systemMessage];
+                  });
+                  
+                  // Transition to call after a brief delay
+                  setTimeout(() => {
+                    setInChat(false);
+                    setInCall(true);
+                  }, 1500);
+                }, 500);
+              }}
+              className="flex items-center gap-2 px-6 py-3 bg-teal-600 text-white rounded-full font-semibold hover:bg-teal-700 transition shadow-lg"
+            >
+              <Phone size={20} />
+              <span>Call Me</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Chat Input */}
+      <div className="bg-white border-t border-gray-200 p-4">
+        <div className="flex items-end gap-2">
+          <button className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg">
+            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+            </svg>
+          </button>
+          
+          <div className="flex-1 bg-gray-100 rounded-3xl px-4 py-2 flex items-center gap-2">
+            <input
+              type="text"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+              placeholder="Type a message..."
+              className="flex-1 bg-transparent outline-none text-sm"
+            />
+            <button className="p-1 text-gray-600 hover:bg-gray-200 rounded-lg">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </button>
+          </div>
+
+          <button 
+            onClick={sendMessage}
+            disabled={!chatInput.trim()}
+            className={`p-3 rounded-full ${
+              chatInput.trim() 
+                ? 'bg-teal-600 text-white hover:bg-teal-700' 
+                : 'bg-gray-200 text-gray-400'
+            }`}
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderChatDrawer = () => {
+    if (!showChatDrawer) return null;
+
+    const renderIssueDetails = () => {
+      const issueContent = {
+        'camera-offline': {
+          title: '📷 Camera is offline',
+          steps: [
+            'Check if your WiFi network is working',
+            'Move camera closer to your router or base station',
+            'Restart the camera by removing and reinserting battery',
+            'Check if your router is on 2.4GHz (not 5GHz only)'
+          ]
+        },
+        'not-recording': {
+          title: '🎥 Not recording',
+          steps: [
+            'Verify your subscription is active',
+            'Check motion detection sensitivity settings',
+            'Ensure activity zones are set correctly',
+            'Test manual recording to verify camera works'
+          ]
+        },
+        'battery': {
+          title: '🔋 Battery draining fast',
+          steps: [
+            'Reduce motion sensitivity to decrease recordings',
+            'Set up activity zones to limit detection area',
+            'Ensure strong WiFi signal (weak signal drains battery)',
+            'Check camera isn\'t in extreme temperatures'
+          ]
+        },
+        'setup': {
+          title: '⚙️ Setup problems',
+          steps: [
+            'Ensure phone brightness is at maximum for QR scanning',
+            'Hold QR code 6-8 inches from camera lens',
+            'Connect phone to 2.4GHz WiFi network first',
+            'Remove any phone case that might block the screen'
+          ]
+        }
+      };
+
+      const content = issueContent[selectedIssue];
+      if (!content) return null;
+
+      return (
+        <>
+          <h3 className="text-2xl font-bold mb-4">{content.title}</h3>
+          <div className="space-y-3 text-gray-700">
+            <p className="font-semibold">Quick fixes to try:</p>
+            <ul className="space-y-2 ml-4">
+              {content.steps.map((step, idx) => (
+                <li key={idx} className="flex gap-2">
+                  <span>{idx + 1}.</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      );
+    };
+
+    return (
+      <>
+        {/* Backdrop */}
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-40"
+          onClick={() => {
+            setShowChatDrawer(false);
+            setSelectedIssue(null);
+            setShowForm(false);
+            setFormData({ product: [], issue: '' });
+          }}
+          style={{ animation: 'fadeIn 0.3s ease-out' }}
+        />
+        
+        {/* Drawer */}
+        <div 
+          className="fixed bottom-0 left-0 right-0 bg-white rounded-t-3xl z-50 max-w-md mx-auto shadow-2xl"
+          style={{ animation: 'slideUp 0.3s ease-out' }}
+        >
+          {showForm ? (
+            <div className="p-6 pb-8 max-h-[80vh] overflow-y-auto">
+              {/* Handle Bar */}
+              <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-6" />
+              
+              {/* Back button */}
+              <button 
+                onClick={() => setShowForm(false)}
+                className="flex items-center gap-2 text-teal-700 mb-4"
+              >
+                <ChevronLeft size={20} />
+                <span className="font-medium">Back to issues</span>
+              </button>
+
+              <h3 className="text-2xl font-bold mb-2">Help us understand</h3>
+              <p className="text-gray-600 mb-6">Please provide some details so we can assist you better.</p>
+              
+              {/* Product Selection */}
+              <div className="mb-5">
+                <label className="block text-sm font-semibold text-gray-700 mb-3">
+                  Which product(s) do you need help with?
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { value: 'arlo-pro-5', label: 'Arlo Pro 5' },
+                    { value: 'arlo-pro-4', label: 'Arlo Pro 4' },
+                    { value: 'arlo-ultra-2', label: 'Arlo Ultra 2' },
+                    { value: 'arlo-essential', label: 'Arlo Essential' },
+                    { value: 'arlo-video-doorbell', label: 'Video Doorbell' },
+                    { value: 'arlo-floodlight', label: 'Floodlight' },
+                    { value: 'arlo-base-station', label: 'Base Station' },
+                    { value: 'other', label: 'Other' }
+                  ].map((product) => (
+                    <button
+                      key={product.value}
+                      onClick={() => {
+                        const isSelected = formData.product.includes(product.value);
+                        if (isSelected) {
+                          setFormData({ 
+                            ...formData, 
+                            product: formData.product.filter(p => p !== product.value) 
+                          });
+                        } else {
+                          setFormData({ 
+                            ...formData, 
+                            product: [...formData.product, product.value] 
+                          });
+                        }
+                      }}
+                      className={`px-4 py-2 rounded-full font-medium transition ${
+                        formData.product.includes(product.value)
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {product.label}
+                    </button>
+                  ))}
+                </div>
+                {formData.product.length > 0 && (
+                  <p className="text-xs text-teal-600 mt-2">
+                    {formData.product.length} product{formData.product.length > 1 ? 's' : ''} selected
+                  </p>
+                )}
+              </div>
+
+              {/* Issue Description */}
+              <div className="mb-6">
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Describe your issue
+                </label>
+                <textarea
+                  value={formData.issue}
+                  onChange={(e) => setFormData({ ...formData, issue: e.target.value })}
+                  placeholder="Tell us what's happening..."
+                  rows="4"
+                  className="w-full p-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 resize-none"
+                />
+                <p className="text-xs text-gray-500 mt-2">This helps us route you to the right specialist</p>
+              </div>
+
+              {/* Start Chat Button */}
+              <button
+                onClick={() => {
+                  setShowChatDrawer(false);
+                  setInChat(true);
+                  setSelectedDevice(null);
+                  setSelectedIssueType(null);
+                  setShowDeviceBubbles(false);
+                  setShowIssueBubbles(false);
+                }}
+                className="w-full py-4 rounded-xl font-semibold transition bg-teal-600 text-white hover:bg-teal-700"
+              >
+                <div className="flex items-center justify-center gap-2">
+                  <MessageCircle size={20} />
+                  <span>Start Chat</span>
+                </div>
+              </button>
+            </div>
+          ) : !selectedIssue ? (
+            <div className="p-6 pb-8 max-h-[80vh] overflow-y-auto">
+              {/* Handle Bar */}
+              <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-6" />
+              
+              <h3 className="text-2xl font-bold mb-2">Before you chat...</h3>
+              <p className="text-gray-600 mb-6">Does your issue match any of these common topics?</p>
+              
+              {/* Top Issues */}
+              <div className="space-y-3 mb-6">
+                <button 
+                  onClick={() => setSelectedIssue('camera-offline')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">📷 Camera is offline</div>
+                  <div className="text-sm text-gray-600">Connectivity and WiFi issues</div>
+                </button>
+                
+                <button 
+                  onClick={() => setSelectedIssue('not-recording')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">🎥 Not recording</div>
+                  <div className="text-sm text-gray-600">Recording and motion detection</div>
+                </button>
+                
+                <button 
+                  onClick={() => setSelectedIssue('battery')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">🔋 Battery draining fast</div>
+                  <div className="text-sm text-gray-600">Power and battery optimization</div>
+                </button>
+                
+                <button 
+                  onClick={() => setSelectedIssue('setup')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">⚙️ Setup problems</div>
+                  <div className="text-sm text-gray-600">QR code and initial configuration</div>
+                </button>
+              </div>
+              
+              <button 
+                onClick={() => setShowForm(true)}
+                className="w-full py-4 bg-teal-600 text-white rounded-xl font-semibold hover:bg-teal-700 transition"
+              >
+                None of these - Continue
+              </button>
+            </div>
+          ) : (
+            <div className="p-6 pb-8 max-h-[80vh] overflow-y-auto">
+              {/* Back button */}
+              <button 
+                onClick={() => setSelectedIssue(null)}
+                className="flex items-center gap-2 text-teal-700 mb-4"
+              >
+                <ChevronLeft size={20} />
+                <span className="font-medium">Back to issues</span>
+              </button>
+              
+              {/* Issue Details */}
+              <div className="mb-6">
+                {renderIssueDetails()}
+              </div>
+              
+              {/* Action Buttons */}
+              <div className="space-y-3">
+                <button className="w-full py-4 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition">
+                  View Full Article
+                </button>
+                
+                <button 
+                  onClick={() => {
+                    setShowChatDrawer(false);
+                    setInChat(true);
+                    setSelectedDevice(null);
+                    setSelectedIssueType(null);
+                    setShowDeviceBubbles(false);
+                    setShowIssueBubbles(false);
+                    setChatMessages([]);
+                  }}
+                  className="w-full py-4 bg-teal-600 text-white rounded-xl font-semibold hover:bg-teal-700 transition"
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <MessageCircle size={20} />
+                    <span>Chat with Support</span>
+                  </div>
+                </button>
+                
+                <p className="text-center text-sm text-gray-600 pt-2">
+                  Average response time: Under 2 minutes
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <style>{`
+          @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+          }
+        `}</style>
+      </>
+    );
+  };
+
+  // Call timer effect
+  useEffect(() => {
+    let interval;
+    if (inCall) {
+      interval = setInterval(() => {
+        setCallDuration(prev => prev + 1);
+      }, 1000);
+    } else {
+      setCallDuration(0);
+    }
+    return () => clearInterval(interval);
+  }, [inCall]);
+
+  // Initialize chat with welcome message and device/issue selection
+  useEffect(() => {
+    if (inChat && chatMessages.length === 0) {
+      setTimeout(() => {
+        setChatMessages([
+          {
+            id: 1,
+            sender: 'agent',
+            text: `Hello! 👋 I'm Arlo AI Assist, your intelligent support assistant.
+
+To help you better, I'd like to know a bit more about your situation.`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          }
+        ]);
+        // Show device selection bubbles after a short delay
+        setTimeout(() => {
+          setShowDeviceBubbles(true);
+        }, 1500);
+      }, 1000);
+    }
+  }, [inChat, chatMessages.length]);
+
+  // Check if message indicates user wants to talk to a live agent
+  const wantsLiveAgent = (message) => {
+    const lowerMessage = message.toLowerCase();
+    const transferKeywords = [
+      'talk to an agent',
+      'talk to agent',
+      'speak to an agent',
+      'speak to agent',
+      'live agent',
+      'human agent',
+      'real person',
+      'transfer me',
+      'connect me to',
+      'connect to agent',
+      'connect to human',
+      'i want to talk to',
+      'i need to talk to',
+      'can i talk to',
+      'can i speak to',
+      'agent please',
+      'human please',
+      'real agent',
+      'actual agent'
+    ];
+    return transferKeywords.some(keyword => lowerMessage.includes(keyword));
+  };
+
+  // Generate intelligent, contextual LLM-like responses
+  const generateAIResponse = (userMessage, conversationHistory) => {
+    const lowerMessage = userMessage.toLowerCase();
+    const recentMessages = conversationHistory.slice(-3).map(m => m.text.toLowerCase()).join(' ');
+    
+    // Detect issue types and provide contextual help
+    if (lowerMessage.includes('offline') || lowerMessage.includes('disconnect') || lowerMessage.includes('wifi') || lowerMessage.includes('connection')) {
+      return `I understand you're having connectivity issues with your Arlo camera. Let me help you troubleshoot this step by step.
+
+**Here are some things to check:**
+
+1. **WiFi Signal Strength** - Make sure your camera is within range of your router or base station. The signal should show at least 2 bars in the app.
+
+2. **Network Frequency** - Arlo cameras typically work best on 2.4GHz networks. Check if your router is broadcasting on 2.4GHz (not 5GHz only).
+
+3. **Power Cycle** - Try removing the battery for 10 seconds, then reinsert it. Wait for the LED to stop blinking before testing.
+
+4. **Router Settings** - Ensure your router firewall isn't blocking Arlo devices.
+
+Would you like me to walk you through any of these steps in more detail?`;
+    }
+    
+    if (lowerMessage.includes('battery') || lowerMessage.includes('drain') || lowerMessage.includes('power') || lowerMessage.includes('charge')) {
+      return `Battery issues can be frustrating! Let me help you optimize your camera's battery life.
+
+**Common causes and solutions:**
+
+• **Motion Sensitivity** - High sensitivity causes more recordings, which drains battery faster. Try reducing it in your camera settings.
+
+• **Activity Zones** - Setting up activity zones limits detection to specific areas, reducing unnecessary recordings.
+
+• **WiFi Signal** - Weak WiFi signals make cameras work harder. Move the camera closer to your router or base station if possible.
+
+• **Temperature** - Extreme temperatures (very hot or cold) can affect battery performance.
+
+• **Video Quality** - Lower video quality settings can help conserve battery.
+
+What's your current battery level, and how quickly is it draining?`;
+    }
+    
+    if (lowerMessage.includes('notification') || lowerMessage.includes('alert') || lowerMessage.includes('notify')) {
+      return `I can help you troubleshoot notification issues. Here's what might be happening:
+
+**Check these settings:**
+
+1. **App Notifications** - Go to your phone Settings → Notifications → Arlo and ensure notifications are enabled.
+
+2. **Motion Detection** - In the Arlo app, check Mode settings to ensure motion detection is enabled for your current mode.
+
+3. **Activity Zones** - Review your activity zones - they might be excluding areas where motion is occurring.
+
+4. **Test It** - Try triggering motion manually (walk in front of the camera) and see if you receive an alert within 30 seconds.
+
+Are notifications completely missing, or are they just delayed?`;
+    }
+    
+    if (lowerMessage.includes('setup') || lowerMessage.includes('qr') || lowerMessage.includes('install') || lowerMessage.includes('configure')) {
+      return `Setting up an Arlo camera can be tricky! Let me guide you through the most common setup issues:
+
+**QR Code Scanning Tips:**
+
+• **Phone Brightness** - Set your phone screen brightness to maximum before displaying the QR code
+• **Distance** - Hold your phone 6-8 inches away from the camera lens
+• **WiFi Network** - Make sure your phone is connected to a 2.4GHz WiFi network (not 5GHz)
+• **Phone Case** - Some cases can interfere - try removing it during setup
+
+**If QR scanning still fails:**
+
+1. Restart both your phone and the camera
+2. Make sure you're using the latest version of the Arlo app
+3. Try a different phone if available
+
+Which step are you stuck on?`;
+    }
+    
+    if (lowerMessage.includes('recording') || lowerMessage.includes('video') || lowerMessage.includes('record') || lowerMessage.includes('footage')) {
+      return `Recording issues can have several causes. Let me help you diagnose:
+
+**First, let's verify:**
+
+1. **Subscription Status** - Do you have an active Arlo Secure subscription? Check in Settings → Subscription.
+
+2. **Storage** - If using local storage, ensure your USB drive or SD card has space and is properly formatted.
+
+3. **Recording Rules** - In Mode settings, verify that recording is enabled for motion detection events.
+
+4. **Manual Test** - Try recording manually to confirm the camera hardware works.
+
+**Common fixes:**
+
+• Check motion detection sensitivity settings
+• Verify activity zones aren't too restrictive
+• Ensure the camera has a stable internet connection
+
+What exactly is happening - are recordings not starting, or are they missing?`;
+    }
+    
+    if (lowerMessage.includes('hello') || lowerMessage.includes('hi') || lowerMessage.includes('hey') || lowerMessage === 'hi' || lowerMessage === 'hello') {
+      return `Hello! 👋 I'm here to help you with your Arlo devices. 
+
+What can I assist you with today? Whether it's setup issues, connectivity problems, battery concerns, or anything else related to your Arlo cameras, I'm ready to help!`;
+    }
+    
+    if (lowerMessage.includes('thank') || lowerMessage.includes('thanks')) {
+      return `You're very welcome! 😊 
+
+Is there anything else I can help you with regarding your Arlo devices?`;
+    }
+    
+    if (lowerMessage.includes('help') && conversationHistory.length <= 2) {
+      return `Of course! I'm here to help with your Arlo devices. 
+
+**I can assist with:**
+• Camera connectivity and WiFi issues
+• Battery optimization
+• Setup and configuration
+• Recording and notifications
+• Motion detection settings
+• And much more!
+
+What specific issue are you experiencing? Feel free to describe it in detail.`;
+    }
+    
+    // Default contextual response
+    if (lowerMessage.includes('?') || lowerMessage.includes('how') || lowerMessage.includes('what') || lowerMessage.includes('why')) {
+      return `That's a great question! Let me help you with that.
+
+Based on what you've mentioned, here are some things to consider:
+
+1. **Check the basics first** - Ensure your device is powered on and connected to WiFi
+2. **Review settings** - Sometimes a simple setting change can resolve the issue
+3. **Try a restart** - Power cycling your device often fixes temporary glitches
+
+Could you provide a bit more detail about what's happening? The more context you give me, the better I can assist you.`;
+    }
+    
+    // General helpful response
+    return `I understand. Let me help you with that.
+
+Here's what I'd recommend:
+
+**Immediate steps:**
+1. Check your device status in the Arlo app
+2. Verify your WiFi connection is stable
+3. Try restarting the device if needed
+
+**If the issue persists:**
+• Review your camera settings in the app
+• Check for any firmware updates available
+• Ensure your subscription is active (if using cloud recording)
+
+Can you tell me more about what you're experiencing? For example:
+- When did this issue start?
+- Is it affecting all cameras or just one?
+- What have you already tried?`;
+  };
+
+  const sendMessage = () => {
+    if (chatInput.trim()) {
+      const userMessage = chatInput.trim();
+      const newMessage = {
+        id: chatMessages.length + 1,
+        sender: 'user',
+        text: userMessage,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      setChatMessages([...chatMessages, newMessage]);
+      setChatInput('');
+      
+      // Check if user wants to talk to a live agent
+      if (wantsLiveAgent(userMessage) && !isLiveAgent) {
+        setIsTransferring(true);
+        setIsAgentTyping(true);
+        
+        // First response acknowledging the request
+        setTimeout(() => {
+          setIsAgentTyping(false);
+          const acknowledgeResponse = {
+            id: chatMessages.length + 2,
+            sender: 'agent',
+            text: "I understand you'd like to speak with a live agent. Let me transfer you right away.",
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          };
+          setChatMessages(prev => [...prev, acknowledgeResponse]);
+          
+          // Show transferring status
+          setIsAgentTyping(true);
+          setTimeout(() => {
+            setIsAgentTyping(false);
+            const transferMessage = {
+              id: chatMessages.length + 3,
+              sender: 'system',
+              text: "🔄 Transferring you to a live agent...",
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            setChatMessages(prev => [...prev, transferMessage]);
+            
+            // Simulate connection to live agent
+            setTimeout(() => {
+              setIsTransferring(false);
+              setIsLiveAgent(true);
+              const liveAgentMessage = {
+                id: chatMessages.length + 4,
+                sender: 'agent',
+                text: "Hi! This is Michael from Arlo Support. I'm a live agent and I'm here to help you. How can I assist you today?",
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              };
+              setChatMessages(prev => [...prev, liveAgentMessage]);
+            }, 2000);
+          }, 1500);
+        }, 1000);
+      } else if (isLiveAgent) {
+        // If already connected to live agent, show different response
+        setIsAgentTyping(true);
+        setTimeout(() => {
+          setIsAgentTyping(false);
+          const agentResponse = {
+            id: chatMessages.length + 2,
+            sender: 'agent',
+            text: "I'm here to help. Let me look into that for you right away.",
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          };
+          setChatMessages(prev => [...prev, agentResponse]);
+        }, 1500);
+      } else {
+        // AI-powered contextual response
+        setIsAgentTyping(true);
+        // Simulate thinking time based on message length (more natural)
+        const typingDelay = Math.min(1500 + (userMessage.length * 20), 3000);
+        setTimeout(() => {
+          setIsAgentTyping(false);
+          const aiResponse = generateAIResponse(userMessage, chatMessages);
+          const agentResponse = {
+            id: chatMessages.length + 2,
+            sender: 'agent',
+            text: aiResponse,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          };
+          setChatMessages(prev => [...prev, agentResponse]);
+        }, typingDelay);
+      }
+    }
+  };
+
+  const sendQuickReply = (text) => {
+    const newMessage = {
+      id: chatMessages.length + 1,
+      sender: 'user',
+      text: text,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    setChatMessages([...chatMessages, newMessage]);
+    
+    // Check if quick reply indicates wanting to talk to agent
+    if (wantsLiveAgent(text) && !isLiveAgent) {
+      // Use the same transfer logic as sendMessage
+      setIsTransferring(true);
+      setIsAgentTyping(true);
+      
+      setTimeout(() => {
+        setIsAgentTyping(false);
+        const acknowledgeResponse = {
+          id: chatMessages.length + 2,
+          sender: 'agent',
+          text: "I understand you'd like to speak with a live agent. Let me transfer you right away.",
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        setChatMessages(prev => [...prev, acknowledgeResponse]);
+        
+        setIsAgentTyping(true);
+        setTimeout(() => {
+          setIsAgentTyping(false);
+          const transferMessage = {
+            id: chatMessages.length + 3,
+            sender: 'system',
+            text: "🔄 Transferring you to a live agent...",
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          };
+          setChatMessages(prev => [...prev, transferMessage]);
+          
+          setTimeout(() => {
+            setIsTransferring(false);
+            setIsLiveAgent(true);
+            const liveAgentMessage = {
+              id: chatMessages.length + 4,
+              sender: 'agent',
+              text: "Hi! This is Michael from Arlo Support. I'm a live agent and I'm here to help you. How can I assist you today?",
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            setChatMessages(prev => [...prev, liveAgentMessage]);
+          }, 2000);
+        }, 1500);
+      }, 1000);
+    } else if (isLiveAgent) {
+      // If already connected to live agent
+      setIsAgentTyping(true);
+      setTimeout(() => {
+        setIsAgentTyping(false);
+        const agentResponse = {
+          id: chatMessages.length + 2,
+          sender: 'agent',
+          text: "I'm here to help. Let me look into that for you right away.",
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        setChatMessages(prev => [...prev, agentResponse]);
+      }, 1500);
+    } else {
+      // AI-powered contextual response for quick replies
+      setIsAgentTyping(true);
+      setTimeout(() => {
+        setIsAgentTyping(false);
+        const aiResponse = generateAIResponse(text, chatMessages);
+        const agentResponse = {
+          id: chatMessages.length + 2,
+          sender: 'agent',
+          text: aiResponse,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        setChatMessages(prev => [...prev, agentResponse]);
+      }, 1500);
+    }
+  };
+
+  const formatCallDuration = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const renderArloHome = () => (
+    <div className="min-h-screen bg-gray-100">
+      {/* Active Call Banner */}
+      <button 
+        onClick={() => setIsScreenSharing(false)}
+        className="w-full bg-teal-600 text-white py-3 px-4 flex items-center justify-center gap-2 shadow-lg"
+      >
+        <Phone size={20} />
+        <span className="font-semibold">Call Active - Tap to return ({formatCallDuration(callDuration)})</span>
+      </button>
+
+      {/* Top Navigation Bar */}
+      <div className="bg-white px-4 py-3 flex items-center justify-between border-b border-gray-200">
+        <button className="w-10 h-10 bg-teal-700 rounded-full flex items-center justify-center">
+          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+          </svg>
+        </button>
+        
+        <div className="flex items-center gap-2">
+          <span className="text-xl font-bold">Home</span>
+          <svg className="w-6 h-6 text-teal-600" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+          </svg>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button className="w-10 h-10 flex items-center justify-center">
+            <svg className="w-6 h-6 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+          </button>
+          <button className="w-10 h-10 flex items-center justify-center">
+            <svg className="w-6 h-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      {/* Promotional Banner */}
+      <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-6 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="bg-black/20 rounded-lg p-2">
+            <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-white font-bold text-base">Look back with 60 days</h3>
+            <p className="text-blue-100 text-sm">video history</p>
+          </div>
+        </div>
+        <button className="bg-white text-blue-600 px-4 py-2 rounded-full font-semibold text-sm">
+          Explore Plans
+        </button>
+      </div>
+
+      {/* Device Cards */}
+      <div className="px-4 py-4 space-y-3">
+        {/* Arlo Light */}
+        <div className="bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
+              <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="9" y="2" width="6" height="20" rx="1"/>
+              </svg>
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg">arlo light</h3>
+              <p className="text-gray-600 text-sm">Online</p>
+            </div>
+          </div>
+          <button className="text-gray-400">
+            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Keypad Sensor Hub */}
+        <div className="bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
+              <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-2h2v2zm0-4H7v-2h2v2zm0-4H7V7h2v2zm4 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2zm4 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg">Keypad Sensor Hub</h3>
+              <p className="text-gray-600 text-sm">Offline</p>
+            </div>
+          </div>
+          <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+            <span className="text-red-600 text-xl font-bold">!</span>
+          </div>
+        </div>
+
+        {/* Living Room Camera */}
+        <div className="bg-gray-800 rounded-2xl overflow-hidden shadow-lg">
+          <div className="relative">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'%3E%3Crect fill='%23555' width='400' height='250'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='monospace' font-size='20' fill='%23999'%3ELiving Room Camera%3C/text%3E%3C/svg%3E" alt="Living room" className="w-full h-48 object-cover" />
+            <div className="absolute top-3 left-3 bg-white/90 px-3 py-1 rounded-full text-sm font-semibold">
+              3m ago
+            </div>
+            <div className="absolute top-3 right-3 flex gap-2">
+              <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center">
+                <span className="text-red-600 text-lg font-bold">!</span>
+              </div>
+              <button className="w-8 h-8 bg-white/90 rounded-full flex items-center justify-center">
+                <svg className="w-5 h-5 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+            </div>
+            <button className="absolute inset-0 flex items-center justify-center">
+              <div className="w-16 h-16 bg-white/80 rounded-full flex items-center justify-center">
+                <svg className="w-8 h-8 text-gray-800 ml-1" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+              </div>
+            </button>
+          </div>
+          <div className="p-4 flex items-center justify-between">
+            <span className="text-white font-semibold">living room</span>
+            <div className="flex items-center gap-2 text-gray-400">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+              </svg>
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/>
+              </svg>
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        {/* Indoor Camera */}
+        <div className="bg-gray-800 rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center">
+                <svg className="w-6 h-6 text-gray-800" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M18 10.48V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4.48l4 3.98v-11l-4 3.98z"/>
+                </svg>
+              </div>
+            </div>
+            <button className="text-gray-400">
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+          </div>
+          <div className="text-center py-6">
+            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3">
+              <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M18 10.48V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4.48l4 3.98v-11l-4 3.98z"/>
+              </svg>
+            </div>
+            <h3 className="text-white font-semibold text-lg mb-1">Privacy Shield Closed</h3>
+            <button className="mt-3 px-6 py-2 border-2 border-white text-white rounded-full font-medium">
+              Open & Go Live
+            </button>
+          </div>
+          <div className="flex items-center justify-between pt-4 border-t border-gray-700">
+            <span className="text-white font-medium">indoor Camera foyer entry</span>
+            <div className="flex items-center gap-2 text-gray-400">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/>
+              </svg>
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Navigation */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 max-w-md mx-auto">
+        <div className="grid grid-cols-5 py-2">
+          <button className="flex flex-col items-center gap-1 py-2">
+            <svg className="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            </svg>
+            <span className="text-xs text-gray-500">Dashboard</span>
+          </button>
+          <button className="flex flex-col items-center gap-1 py-2 relative">
+            <svg className="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <span className="text-xs text-gray-500">Feed</span>
+            <div className="absolute top-1 right-6 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
+              <span className="text-white text-xs font-bold">74</span>
+            </div>
+          </button>
+          <button className="flex flex-col items-center gap-1 py-2">
+            <svg className="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <span className="text-xs text-gray-500">Emergency</span>
+          </button>
+          <button className="flex flex-col items-center gap-1 py-2">
+            <svg className="w-6 h-6 text-teal-600" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+            </svg>
+            <span className="text-xs text-teal-600 font-semibold">Devices</span>
+          </button>
+          <button className="flex flex-col items-center gap-1 py-2">
+            <svg className="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span className="text-xs text-gray-500">Routines</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderInCallScreen = () => (
+    <div className="min-h-screen bg-gradient-to-b from-teal-700 to-teal-900 flex flex-col">
+      {/* Header with Back Button */}
+      <div className="px-4 pt-4 pb-2 flex items-center">
+        <button 
+          onClick={() => {
+            setInCall(false);
+          }}
+          className="p-2 -ml-2"
+        >
+          <ChevronLeft size={28} className="text-white" strokeWidth={2.5} />
+        </button>
+        <h1 className="flex-1 text-center text-white text-lg font-semibold -ml-10">In Call</h1>
+      </div>
+
+      {/* Call Info */}
+      <div className="px-6 pt-8 pb-8 text-center">
+        <p className="text-teal-200 text-sm mb-2">Arlo Support</p>
+        <h2 className="text-white text-2xl font-bold mb-1">Connecting...</h2>
+        <p className="text-teal-200 text-lg">{formatCallDuration(callDuration)}</p>
+      </div>
+
+      {/* Avatar */}
+      <div className="flex-1 flex items-center justify-center px-6">
+        <div className="text-center">
+          <div className="w-32 h-32 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-6 backdrop-blur-sm">
+            <svg className="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+            </svg>
+          </div>
+          <h3 className="text-white text-xl font-semibold mb-2">Arlo Expert</h3>
+          <p className="text-teal-200">Please wait while we connect you</p>
+        </div>
+      </div>
+
+      {/* Call Controls */}
+      <div className="px-6 pb-12">
+        <div className="grid grid-cols-2 gap-6 mb-6">
+          <button className="flex flex-col items-center gap-2">
+            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+              </svg>
+            </div>
+            <span className="text-white text-xs">Mute</span>
+          </button>
+
+          <button className="flex flex-col items-center gap-2">
+            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              </svg>
+            </div>
+            <span className="text-white text-xs">Speaker</span>
+          </button>
+
+          <button className="flex flex-col items-center gap-2">
+            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <span className="text-white text-xs">Keypad</span>
+          </button>
+
+          <button 
+            onClick={() => setIsScreenSharing(true)}
+            className="flex flex-col items-center gap-2"
+          >
+            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+              </svg>
+            </div>
+            <span className="text-white text-xs">Screen Share</span>
+          </button>
+        </div>
+
+        {/* End Call Button */}
+        <button 
+          onClick={() => {
+            setInCall(false);
+            setShowDrawer(false);
+            setSelectedIssue(null);
+            setShowForm(false);
+            setFormData({ product: [], issue: '' });
+          }}
+          className="w-full py-4 bg-red-600 hover:bg-red-700 rounded-full flex items-center justify-center gap-3 transition shadow-lg"
+        >
+          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" transform="rotate(135 12 12)"/>
+          </svg>
+          <span className="text-white font-semibold text-lg">End Call</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderSettings = () => (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-gray-50 px-4 py-4 flex items-center">
+        <button className="flex items-center gap-2 text-teal-700 font-medium">
+          <ChevronLeft size={28} strokeWidth={2.5} />
+          <span className="text-lg">Dashboard</span>
+        </button>
+        <h1 className="flex-1 text-center text-xl font-semibold text-gray-700 -ml-32">Settings</h1>
+      </div>
+
+      {/* Notification Banner */}
+      <div className="px-4 pt-4 pb-6">
+        <div className="bg-white rounded-2xl p-5 shadow-sm relative">
+          <button className="absolute top-4 right-4 text-gray-400">
+            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          <h3 className="text-xl font-bold mb-2 pr-8">Customize your Notifications</h3>
+          <p className="text-gray-600 text-sm mb-4">
+            You can personalize your notifications, and be notified of critical events even if your device is muted or Do Not Disturb is on.
+          </p>
+          <button className="text-teal-700 font-semibold">Learn More</button>
+        </div>
+      </div>
+
+      {/* Settings List */}
+      <div className="px-4 space-y-3 pb-32">
+        {/* Account Profile */}
+        <button className="w-full bg-white rounded-2xl p-5 flex items-center gap-4 shadow-sm">
+          <div className="w-16 h-16 bg-teal-700 rounded-full flex items-center justify-center">
+            <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+            </svg>
+          </div>
+          <div className="flex-1 text-left">
+            <h3 className="text-lg font-semibold">Abhishek Dhawan</h3>
+            <p className="text-gray-600 text-sm">Account Profile and Security</p>
+          </div>
+          <ChevronRight size={24} className="text-gray-400" />
+        </button>
+
+        {/* Shared Access */}
+        <button className="w-full bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
+          <span className="text-lg font-medium">Shared Access</span>
+          <ChevronRight size={24} className="text-gray-400" />
+        </button>
+
+        {/* Notifications */}
+        <button className="w-full bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
+          <span className="text-lg font-medium">Notifications</span>
+          <ChevronRight size={24} className="text-gray-400" />
+        </button>
+
+        {/* Locations and Plans Header */}
+        <div className="flex items-center justify-between pt-4 pb-2 px-2">
+          <h4 className="text-gray-400 uppercase text-xs font-semibold">LOCATIONS AND PLANS</h4>
+          <button className="w-6 h-6 border-2 border-gray-400 rounded-full flex items-center justify-center text-gray-400">
+            <span className="text-lg leading-none">+</span>
+          </button>
+        </div>
+
+        {/* abhishek location */}
+        <button className="w-full bg-white rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="text-left">
+              <h3 className="text-lg font-medium">abhishek</h3>
+              <p className="text-red-600 text-sm font-semibold">No Plan</p>
+            </div>
+            <ChevronRight size={24} className="text-gray-400" />
+          </div>
+        </button>
+
+        {/* Home location */}
+        <button className="w-full bg-white rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="text-left">
+              <h3 className="text-lg font-medium">Home</h3>
+              <p className="text-gray-600 text-sm">Premium with Professional Monitoring</p>
+            </div>
+            <ChevronRight size={24} className="text-gray-400" />
+          </div>
+        </button>
+
+        {/* Bottom Options */}
+        <div className="pt-4 space-y-3">
+          <button className="w-full bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
+            <span className="text-lg font-medium">Privacy Center</span>
+            <ChevronRight size={24} className="text-gray-400" />
+          </button>
+
+          <button 
+            onClick={() => setCurrentView('home')}
+            className="w-full bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm"
+          >
+            <span className="text-lg font-medium">Support Center</span>
+            <ChevronRight size={24} className="text-gray-400" />
+          </button>
+
+          <button className="w-full bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
+            <span className="text-lg font-medium">Connected Accounts</span>
+            <ChevronRight size={24} className="text-gray-400" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderHome = () => (
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200 px-4 py-4 flex items-center">
+        <button 
+          className="p-2 -ml-2"
+          onClick={() => setCurrentView('settings')}
+        >
+          <ChevronLeft size={28} className="text-teal-700" strokeWidth={2.5} />
+        </button>
+        <h1 className="flex-1 text-center text-xl font-semibold -ml-10">Support Center</h1>
+      </div>
+
+      {/* Hero Section */}
+      <div className="px-6 pt-8 pb-6">
+        <h2 className="text-4xl font-bold text-center mb-6">We are here to help.</h2>
+        
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 z-10" size={22} />
+          <input
+            type="text"
+            placeholder="Search Support"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setShowSearchResults(e.target.value.trim().length > 0);
+            }}
+            onFocus={() => setShowSearchResults(searchQuery.trim().length > 0)}
+            className="w-full pl-12 pr-4 py-4 bg-gray-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-teal-600"
+          />
+          
+          {/* Search Recommendations Dropdown */}
+          {showSearchResults && getFilteredRecommendations().length > 0 && (
+            <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-lg border border-gray-200 z-20 max-h-96 overflow-y-auto">
+              {getFilteredRecommendations().map((rec, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => {
+                    setSelectedArticle({
+                      title: rec.title,
+                      emoji: rec.emoji,
+                      content: rec.content
+                    });
+                    setCurrentView('article');
+                    setSearchQuery('');
+                    setShowSearchResults(false);
+                  }}
+                  className="w-full p-4 flex items-center gap-3 hover:bg-gray-50 transition border-b border-gray-100 last:border-b-0"
+                >
+                  <span className="text-2xl">{rec.emoji}</span>
+                  <span className="text-base font-medium text-left flex-1">{rec.title}</span>
+                  <ChevronRight size={18} className="text-gray-400" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Backdrop to close search results */}
+      {showSearchResults && (
+        <div 
+          className="fixed inset-0 z-10"
+          onClick={() => setShowSearchResults(false)}
+        />
+      )}
+
+      {/* Content Sections */}
+      <div className="bg-gray-50 px-4 pt-6 pb-32">
+        {/* Contact Support */}
+        <div className="bg-white rounded-2xl p-6 mb-6 shadow-sm">
+          <h3 className="text-2xl font-bold mb-2">Contact Support</h3>
+          <p className="text-gray-600 mb-4">You can call or chat with an Arlo Expert.</p>
+          
+          <button 
+            onClick={() => setCurrentView('contact')}
+            className="w-full flex items-center gap-3 py-4 text-teal-700 font-medium"
+          >
+            <MessageCircle size={28} fill="currentColor" />
+            <span className="text-lg">Contact Support</span>
+          </button>
+        </div>
+
+        {/* Support Requests */}
+        <div className="mb-6">
+          <h4 className="text-gray-400 uppercase text-sm font-semibold mb-3 px-2">SUPPORT REQUESTS</h4>
+          <div className="bg-white rounded-2xl p-6 shadow-sm">
+            <p className="text-gray-600 text-center mb-4">
+              No open or Pending requests. Open and Pending requests will populate here
+            </p>
+            
+            <button className="w-full flex items-center justify-between py-2">
+              <span className="text-lg font-medium">See all</span>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-emerald-500 rounded-full"></div>
+                <ChevronRight size={24} className="text-gray-400" />
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Top Issues */}
+        <div className="mb-6">
+          <h4 className="text-gray-400 uppercase text-sm font-semibold mb-3 px-2">TOP ISSUES</h4>
+          <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-200">
+            <button 
+              onClick={() => {
+                setSelectedArticle({
+                  title: 'Camera keeps going offline',
+                  emoji: '📷',
+                  content: 'camera-offline'
+                });
+                setCurrentView('article');
+              }}
+              className="w-full p-5 flex items-center justify-between hover:bg-gray-50 transition"
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">📷</span>
+                <span className="text-base font-medium text-left">Camera keeps going offline</span>
+              </div>
+              <ChevronRight size={20} className="text-gray-400" />
+            </button>
+            
+            <button 
+              onClick={() => {
+                setSelectedArticle({
+                  title: 'Not receiving notifications',
+                  emoji: '🔔',
+                  content: 'notifications'
+                });
+                setCurrentView('article');
+              }}
+              className="w-full p-5 flex items-center justify-between hover:bg-gray-50 transition"
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🔔</span>
+                <span className="text-base font-medium text-left">Not receiving notifications</span>
+              </div>
+              <ChevronRight size={20} className="text-gray-400" />
+            </button>
+            
+            <button 
+              onClick={() => {
+                setSelectedArticle({
+                  title: 'Battery draining quickly',
+                  emoji: '🔋',
+                  content: 'battery'
+                });
+                setCurrentView('article');
+              }}
+              className="w-full p-5 flex items-center justify-between hover:bg-gray-50 transition"
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🔋</span>
+                <span className="text-base font-medium text-left">Battery draining quickly</span>
+              </div>
+              <ChevronRight size={20} className="text-gray-400" />
+            </button>
+            
+            <button 
+              onClick={() => {
+                setSelectedArticle({
+                  title: 'Setup and QR code issues',
+                  emoji: '⚙️',
+                  content: 'setup'
+                });
+                setCurrentView('article');
+              }}
+              className="w-full p-5 flex items-center justify-between hover:bg-gray-50 transition"
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">⚙️</span>
+                <span className="text-base font-medium text-left">Setup and QR code issues</span>
+              </div>
+              <ChevronRight size={20} className="text-gray-400" />
+            </button>
+            
+            <button 
+              onClick={() => {
+                setSelectedArticle({
+                  title: 'Video recording not working',
+                  emoji: '🎥',
+                  content: 'recording'
+                });
+                setCurrentView('article');
+              }}
+              className="w-full p-5 flex items-center justify-between hover:bg-gray-50 transition"
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🎥</span>
+                <span className="text-base font-medium text-left">Video recording not working</span>
+              </div>
+              <ChevronRight size={20} className="text-gray-400" />
+            </button>
+          </div>
+          
+          <button className="w-full text-teal-700 font-medium text-base py-4 mt-2">
+            Browse All Articles
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderContact = () => (
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200 px-4 py-4 flex items-center">
+        <button 
+          onClick={() => setCurrentView('home')}
+          className="p-2 -ml-2"
+        >
+          <ChevronLeft size={28} className="text-teal-700" strokeWidth={2.5} />
+        </button>
+        <h1 className="flex-1 text-center text-xl font-semibold -ml-10">Contact</h1>
+      </div>
+
+      {/* Content */}
+      <div className="bg-gray-50 min-h-screen">
+        <div className="pt-8 pb-6">
+          <h2 className="text-4xl font-bold text-center px-6">Contact Support</h2>
+        </div>
+
+        <div className="px-4 space-y-6 pb-32">
+          {/* Support By Phone */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm">
+            <h3 className="text-2xl font-bold mb-3">Support By Phone</h3>
+            <p className="text-gray-600 mb-6">
+              Talk to an Arlo Expert. We'll give you a call to help sort everything out.
+            </p>
+            
+            <button 
+              onClick={() => setShowDrawer(true)}
+              className="w-full flex items-center gap-3 py-4 border-t border-gray-200 text-teal-700 font-medium"
+            >
+              <Phone size={28} />
+              <span className="text-lg">Call a Live Agent</span>
+            </button>
+          </div>
+
+          {/* Support By Chat */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm">
+            <h3 className="text-2xl font-bold mb-3">Support By Chat</h3>
+            <p className="text-gray-600 mb-6">
+              Have a question? Start a quick chat with us, and we'll help you out.
+            </p>
+            
+            <button 
+              onClick={() => {
+                setInChat(true);
+                setSelectedDevice(null);
+                setSelectedIssueType(null);
+                setShowDeviceBubbles(false);
+                setShowIssueBubbles(false);
+                setChatMessages([]);
+              }}
+              className="w-full flex items-center gap-3 py-4 border-t border-gray-200 text-teal-700 font-medium"
+            >
+              <MessageCircle size={28} fill="currentColor" />
+              <span className="text-lg">Start a Chat</span>
+            </button>
+          </div>
+
+          {/* Get a Headstart */}
+          <div>
+            <h3 className="text-2xl font-bold mb-4 px-2">Get a Headstart</h3>
+            
+            <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-200">
+              <button className="w-full p-5 flex items-start gap-4 text-left">
+                <FileText size={24} className="text-gray-600 mt-1 flex-shrink-0" />
+                <span className="text-base flex-1">
+                  My Arlo camera will not scan the QR code during setup
+                </span>
+                <div className="w-6 h-6 flex-shrink-0">
+                  <svg className="text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </div>
+              </button>
+              
+              <button className="w-full p-5 flex items-start gap-4 text-left">
+                <FileText size={24} className="text-gray-600 mt-1 flex-shrink-0" />
+                <span className="text-base flex-1">
+                  How do I connect my mobile device to a 2.4 GHz Wi-Fi network to set up my Arlo camera?
+                </span>
+                <div className="w-6 h-6 flex-shrink-0">
+                  <svg className="text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </div>
+              </button>
+            </div>
+
+            <button className="w-full text-teal-700 font-medium text-lg py-4 mt-4">
+              Browse Support Articles
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderArticle = () => {
+    const articleContent = {
+      'camera-offline': {
+        steps: [
+          { title: 'Check WiFi signal strength', desc: 'Ensure your camera is within range of your WiFi network or Base Station. The signal strength indicator in the app should show at least 2 bars.' },
+          { title: 'Verify network settings', desc: 'Make sure your router is using a 2.4GHz network (some Arlo cameras don\'t support 5GHz). Check that your router firewall isn\'t blocking Arlo.' },
+          { title: 'Update firmware', desc: 'Outdated firmware can cause connectivity issues. Check for updates in Settings → My Devices → [Camera Name] → Device Info.' },
+          { title: 'Power cycle the camera', desc: 'Remove the battery for 10 seconds, then reinsert it. Wait for the camera LED to stop blinking before testing.' }
+        ]
+      },
+      'notifications': {
+        steps: [
+          { title: 'Check app notification settings', desc: 'Open your phone Settings → Notifications → Arlo and ensure notifications are enabled.' },
+          { title: 'Verify motion detection', desc: 'In the Arlo app, go to Mode settings and ensure your camera has motion detection enabled for the current mode.' },
+          { title: 'Review activity zones', desc: 'Check that your activity zones aren\'t excluding areas where motion is occurring.' },
+          { title: 'Test push notifications', desc: 'Trigger motion manually and check if you receive an alert within 30 seconds.' }
+        ]
+      },
+      'battery': {
+        steps: [
+          { title: 'Reduce motion sensitivity', desc: 'Lower motion sensitivity to reduce the number of recordings and extend battery life.' },
+          { title: 'Set up activity zones', desc: 'Limit detection to specific areas to avoid unnecessary recordings from irrelevant motion.' },
+          { title: 'Check WiFi signal', desc: 'Weak WiFi signals cause cameras to work harder, draining battery faster. Move the camera closer to your router or base station.' },
+          { title: 'Optimize video settings', desc: 'Reduce video quality or recording length in camera settings to conserve battery power.' }
+        ]
+      },
+      'setup': {
+        steps: [
+          { title: 'Maximize phone brightness', desc: 'Set your phone screen brightness to maximum before displaying the QR code.' },
+          { title: 'Proper distance', desc: 'Hold your phone 6-8 inches away from the camera lens when scanning the QR code.' },
+          { title: 'Use 2.4GHz WiFi', desc: 'Ensure your phone is connected to a 2.4GHz WiFi network (not 5GHz) during setup.' },
+          { title: 'Remove phone case', desc: 'Some phone cases can interfere with QR code display. Try removing your case during setup.' }
+        ]
+      },
+      'recording': {
+        steps: [
+          { title: 'Verify subscription', desc: 'Check that you have an active Arlo Secure subscription. Go to Settings → Subscription to verify.' },
+          { title: 'Check storage', desc: 'If using local storage, ensure your USB drive or SD card has available space and is properly formatted.' },
+          { title: 'Review recording rules', desc: 'In Mode settings, verify that recording is enabled for motion detection events.' },
+          { title: 'Test manual recording', desc: 'Try recording manually to confirm the camera hardware is working properly.' }
+        ]
+      }
+    };
+
+    const content = articleContent[selectedArticle?.content] || articleContent['camera-offline'];
+
+    return (
+      <div className="min-h-screen bg-white">
+        {/* Header */}
+        <div className="bg-white border-b border-gray-200 px-4 py-4 flex items-center">
+          <button 
+            onClick={() => {
+              setCurrentView('home');
+              setSelectedArticle(null);
+            }}
+            className="p-2 -ml-2"
+          >
+            <ChevronLeft size={28} className="text-teal-700" strokeWidth={2.5} />
+          </button>
+          <h1 className="flex-1 text-center text-xl font-semibold -ml-10">Help Article</h1>
+        </div>
+
+        {/* Content */}
+        <div className="bg-gray-50 min-h-screen">
+          <div className="pt-6 pb-6 px-6">
+            <div className="flex items-center gap-3 mb-4">
+              <span className="text-4xl">{selectedArticle?.emoji}</span>
+              <h2 className="text-3xl font-bold">{selectedArticle?.title}</h2>
+            </div>
+            <p className="text-gray-600 text-sm">Last updated: Nov 2025 • 4 min read</p>
+          </div>
+
+          <div className="px-4 pb-32">
+            <div className="bg-blue-50 rounded-2xl p-5 mb-6">
+              <p className="font-semibold text-blue-900 mb-1">Quick Fix</p>
+              <p className="text-sm text-blue-800">
+                Try these steps in order. Most issues are resolved within the first two steps.
+              </p>
+            </div>
+
+            {/* Steps */}
+            <div className="space-y-4">
+              {content.steps.map((step, idx) => (
+                <div key={idx} className="bg-white rounded-2xl p-5 shadow-sm">
+                  <div className="flex gap-3">
+                    <div className="flex-shrink-0 w-8 h-8 bg-teal-600 text-white rounded-full flex items-center justify-center font-bold">
+                      {idx + 1}
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-lg mb-2">{step.title}</h3>
+                      <p className="text-gray-700">{step.desc}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Still Need Help */}
+            <div className="bg-yellow-50 rounded-2xl p-5 mt-6">
+              <p className="font-semibold text-yellow-900 mb-2">Still having issues?</p>
+              <p className="text-sm text-yellow-800 mb-4">
+                If these steps don't resolve your problem, our support team is here to help.
+              </p>
+              <button 
+                onClick={() => {
+                  setCurrentView('contact');
+                  setSelectedArticle(null);
+                }}
+                className="w-full py-3 bg-yellow-900 text-white rounded-xl font-semibold hover:bg-yellow-800 transition"
+              >
+                Contact Support
+              </button>
+            </div>
+
+            {/* Helpful Buttons */}
+            <div className="flex gap-3 mt-6">
+              <button className="flex-1 py-3 bg-white border border-gray-300 rounded-xl font-medium hover:bg-gray-50 transition">
+                👍 Helpful
+              </button>
+              <button className="flex-1 py-3 bg-white border border-gray-300 rounded-xl font-medium hover:bg-gray-50 transition">
+                👎 Not helpful
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderDrawer = () => {
+    if (!showDrawer) return null;
+
+    return (
+      <>
+        {/* Backdrop */}
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-40"
+          onClick={() => {
+            setShowDrawer(false);
+            setSelectedIssue(null);
+            setShowForm(false);
+            setFormData({ product: [], issue: '' });
+          }}
+          style={{ animation: 'fadeIn 0.3s ease-out' }}
+        />
+        
+        {/* Drawer */}
+        <div 
+          className="fixed bottom-0 left-0 right-0 bg-white rounded-t-3xl z-50 max-w-md mx-auto shadow-2xl"
+          style={{ animation: 'slideUp 0.3s ease-out' }}
+        >
+          {showForm ? (
+            <div className="p-6 pb-8 max-h-[80vh] overflow-y-auto">
+              {/* Handle Bar */}
+              <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-6" />
+              
+              {/* Back button */}
+              <button 
+                onClick={() => setShowForm(false)}
+                className="flex items-center gap-2 text-teal-700 mb-4"
+              >
+                <ChevronLeft size={20} />
+                <span className="font-medium">Back to issues</span>
+              </button>
+
+              <h3 className="text-2xl font-bold mb-2">Help us understand</h3>
+              <p className="text-gray-600 mb-6">Please provide some details so we can assist you better.</p>
+              
+              {/* Product Selection */}
+              <div className="mb-5">
+                <label className="block text-sm font-semibold text-gray-700 mb-3">
+                  Which product(s) do you need help with?
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { value: 'arlo-pro-5', label: 'Arlo Pro 5' },
+                    { value: 'arlo-pro-4', label: 'Arlo Pro 4' },
+                    { value: 'arlo-ultra-2', label: 'Arlo Ultra 2' },
+                    { value: 'arlo-essential', label: 'Arlo Essential' },
+                    { value: 'arlo-video-doorbell', label: 'Video Doorbell' },
+                    { value: 'arlo-floodlight', label: 'Floodlight' },
+                    { value: 'arlo-base-station', label: 'Base Station' },
+                    { value: 'other', label: 'Other' }
+                  ].map((product) => (
+                    <button
+                      key={product.value}
+                      onClick={() => {
+                        const isSelected = formData.product.includes(product.value);
+                        if (isSelected) {
+                          setFormData({ 
+                            ...formData, 
+                            product: formData.product.filter(p => p !== product.value) 
+                          });
+                        } else {
+                          setFormData({ 
+                            ...formData, 
+                            product: [...formData.product, product.value] 
+                          });
+                        }
+                      }}
+                      className={`px-4 py-2 rounded-full font-medium transition ${
+                        formData.product.includes(product.value)
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {product.label}
+                    </button>
+                  ))}
+                </div>
+                {formData.product.length > 0 && (
+                  <p className="text-xs text-teal-600 mt-2">
+                    {formData.product.length} product{formData.product.length > 1 ? 's' : ''} selected
+                  </p>
+                )}
+              </div>
+
+              {/* Issue Description */}
+              <div className="mb-6">
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Describe your issue
+                </label>
+                <textarea
+                  value={formData.issue}
+                  onChange={(e) => setFormData({ ...formData, issue: e.target.value })}
+                  placeholder="Tell us what's happening..."
+                  rows="4"
+                  className="w-full p-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 resize-none"
+                />
+                <p className="text-xs text-gray-500 mt-2">This helps us route you to the right specialist</p>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="space-y-3">
+                <button
+                  onClick={() => {
+                    if (formData.product.length > 0 && formData.issue) {
+                      setShowDrawer(false);
+                      setInCall(true);
+                    }
+                  }}
+                  disabled={formData.product.length === 0 || !formData.issue}
+                  className={`w-full py-4 rounded-xl font-semibold transition ${
+                    formData.product.length > 0 && formData.issue
+                      ? 'bg-teal-600 text-white hover:bg-teal-700'
+                      : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  }`}
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <Phone size={20} />
+                    <span>Call Me</span>
+                  </div>
+                </button>
+
+                <button 
+                  onClick={() => {
+                    if (formData.product.length > 0 && formData.issue) {
+                      setSelectedIssue('schedule');
+                      setShowForm(false);
+                    }
+                  }}
+                  disabled={formData.product.length === 0 || !formData.issue}
+                  className={`w-full py-4 rounded-xl font-semibold transition flex items-center justify-center gap-2 ${
+                    formData.product.length > 0 && formData.issue
+                      ? 'bg-white text-teal-700 border-2 border-teal-600 hover:bg-teal-50'
+                      : 'bg-gray-100 text-gray-400 border-2 border-gray-200 cursor-not-allowed'
+                  }`}
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span>Schedule a Call</span>
+                </button>
+              </div>
+            </div>
+          ) : !selectedIssue ? (
+            <div className="p-6 pb-8 max-h-[80vh] overflow-y-auto">
+              {/* Handle Bar */}
+              <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-6" />
+              
+              <h3 className="text-2xl font-bold mb-2">Before you call...</h3>
+              <p className="text-gray-600 mb-6">Does your issue match any of these common topics?</p>
+              
+              {/* Top Issues */}
+              <div className="space-y-3 mb-6">
+                <button 
+                  onClick={() => setSelectedIssue('camera-offline')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">📷 Camera is offline</div>
+                  <div className="text-sm text-gray-600">Connectivity and WiFi issues</div>
+                </button>
+                
+                <button 
+                  onClick={() => setSelectedIssue('not-recording')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">🎥 Not recording</div>
+                  <div className="text-sm text-gray-600">Recording and motion detection</div>
+                </button>
+                
+                <button 
+                  onClick={() => setSelectedIssue('battery')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">🔋 Battery draining fast</div>
+                  <div className="text-sm text-gray-600">Power and battery optimization</div>
+                </button>
+                
+                <button 
+                  onClick={() => setSelectedIssue('setup')}
+                  className="w-full p-4 bg-gray-50 rounded-xl text-left hover:bg-gray-100 transition"
+                >
+                  <div className="font-semibold mb-1">⚙️ Setup problems</div>
+                  <div className="text-sm text-gray-600">QR code and initial configuration</div>
+                </button>
+              </div>
+              
+              <button 
+                onClick={() => setShowForm(true)}
+                className="w-full py-4 bg-teal-600 text-white rounded-xl font-semibold hover:bg-teal-700 transition"
+              >
+                None of these - Continue
+              </button>
+            </div>
+          ) : selectedIssue === 'schedule' ? (
+            <div className="p-6 pb-8 max-h-[80vh] overflow-y-auto">
+              {/* Back button */}
+              <button 
+                onClick={() => setSelectedIssue(null)}
+                className="flex items-center gap-2 text-teal-700 mb-4"
+              >
+                <ChevronLeft size={20} />
+                <span className="font-medium">Back to issues</span>
+              </button>
+
+              <h3 className="text-2xl font-bold mb-4">Schedule a call</h3>
+              
+              {/* Summary Card */}
+              <div className="bg-gray-50 rounded-xl p-4 mb-4">
+                <p className="text-sm font-semibold text-gray-700 mb-2">Your Issue Summary:</p>
+                <div className="space-y-1 text-sm text-gray-600">
+                  <p><span className="font-medium">Product{formData.product.length > 1 ? 's' : ''}:</span> {formData.product.map(p => p.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')).join(', ')}</p>
+                  <p><span className="font-medium">Issue:</span> {formData.issue}</p>
+                </div>
+              </div>
+
+              <p className="text-gray-700 mb-4">
+                Choose a convenient time for an Arlo Expert to call you back.
+              </p>
+
+              {/* Time Slot Selection */}
+              <div className="space-y-3 mb-6">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Select Date</label>
+                  <input 
+                    type="date" 
+                    className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                    min={new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Select Time</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button className="p-3 border-2 border-gray-200 rounded-xl hover:border-teal-600 hover:bg-teal-50 transition">
+                      9:00 AM
+                    </button>
+                    <button className="p-3 border-2 border-gray-200 rounded-xl hover:border-teal-600 hover:bg-teal-50 transition">
+                      11:00 AM
+                    </button>
+                    <button className="p-3 border-2 border-gray-200 rounded-xl hover:border-teal-600 hover:bg-teal-50 transition">
+                      1:00 PM
+                    </button>
+                    <button className="p-3 border-2 border-gray-200 rounded-xl hover:border-teal-600 hover:bg-teal-50 transition">
+                      3:00 PM
+                    </button>
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Phone Number</label>
+                  <input 
+                    type="tel" 
+                    placeholder="(555) 123-4567"
+                    className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+              </div>
+              
+              <div className="bg-blue-50 rounded-xl p-4 mb-4">
+                <p className="text-sm text-gray-700">
+                  <span className="font-semibold">Note:</span> We'll call you within 10 minutes of your selected time.
+                </p>
+              </div>
+
+              <button className="w-full py-4 bg-teal-600 text-white rounded-xl font-semibold hover:bg-teal-700 transition">
+                Confirm Schedule
+              </button>
+            </div>
+          ) : (
+            <div className="p-6 pb-8 max-h-[80vh] overflow-y-auto">
+              {/* Back button */}
+              <button 
+                onClick={() => setSelectedIssue(null)}
+                className="flex items-center gap-2 text-teal-700 mb-4"
+              >
+                <ChevronLeft size={20} />
+                <span className="font-medium">Back to issues</span>
+              </button>
+              
+              {/* Issue Details */}
+              <div className="mb-6">
+                {selectedIssue === 'camera-offline' && (
+                  <>
+                    <h3 className="text-2xl font-bold mb-4">📷 Camera is offline</h3>
+                    <div className="space-y-3 text-gray-700">
+                      <p className="font-semibold">Quick fixes to try:</p>
+                      <ul className="space-y-2 ml-4">
+                        <li className="flex gap-2">
+                          <span>1.</span>
+                          <span>Check if your WiFi network is working</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>2.</span>
+                          <span>Move camera closer to your router or base station</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>3.</span>
+                          <span>Restart the camera by removing and reinserting battery</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>4.</span>
+                          <span>Check if your router is on 2.4GHz (not 5GHz only)</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </>
+                )}
+                
+                {selectedIssue === 'not-recording' && (
+                  <>
+                    <h3 className="text-2xl font-bold mb-4">🎥 Not recording</h3>
+                    <div className="space-y-3 text-gray-700">
+                      <p className="font-semibold">Quick fixes to try:</p>
+                      <ul className="space-y-2 ml-4">
+                        <li className="flex gap-2">
+                          <span>1.</span>
+                          <span>Verify your subscription is active</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>2.</span>
+                          <span>Check motion detection sensitivity settings</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>3.</span>
+                          <span>Ensure activity zones are set correctly</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>4.</span>
+                          <span>Test manual recording to verify camera works</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </>
+                )}
+                
+                {selectedIssue === 'battery' && (
+                  <>
+                    <h3 className="text-2xl font-bold mb-4">🔋 Battery draining fast</h3>
+                    <div className="space-y-3 text-gray-700">
+                      <p className="font-semibold">Quick fixes to try:</p>
+                      <ul className="space-y-2 ml-4">
+                        <li className="flex gap-2">
+                          <span>1.</span>
+                          <span>Reduce motion sensitivity to decrease recordings</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>2.</span>
+                          <span>Set up activity zones to limit detection area</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>3.</span>
+                          <span>Ensure strong WiFi signal (weak signal drains battery)</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>4.</span>
+                          <span>Check camera isn't in extreme temperatures</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </>
+                )}
+                
+                {selectedIssue === 'setup' && (
+                  <>
+                    <h3 className="text-2xl font-bold mb-4">⚙️ Setup problems</h3>
+                    <div className="space-y-3 text-gray-700">
+                      <p className="font-semibold">Quick fixes to try:</p>
+                      <ul className="space-y-2 ml-4">
+                        <li className="flex gap-2">
+                          <span>1.</span>
+                          <span>Ensure phone brightness is at maximum for QR scanning</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>2.</span>
+                          <span>Hold QR code 6-8 inches from camera lens</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>3.</span>
+                          <span>Connect phone to 2.4GHz WiFi network first</span>
+                        </li>
+                        <li className="flex gap-2">
+                          <span>4.</span>
+                          <span>Remove any phone case that might block the screen</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </>
+                )}
+              </div>
+              
+              {/* Action Buttons */}
+              <div className="space-y-3">
+                <button className="w-full py-4 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition">
+                  View Full Article
+                </button>
+                
+                <a 
+                  href="tel:+1-408-638-3750"
+                  className="block w-full py-4 bg-teal-600 text-white rounded-xl font-semibold text-center hover:bg-teal-700 transition"
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <Phone size={20} />
+                    <span>Call 1-408-638-3750</span>
+                  </div>
+                </a>
+                
+                <p className="text-center text-sm text-gray-600 pt-2">
+                  Still need help? Call us anytime.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <style>{`
+          @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+          }
+        `}</style>
+      </>
+    );
+  };
+
+  return (
+    <div className="max-w-md mx-auto bg-white shadow-2xl relative" style={{fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'}}>
+      {inCall && !isScreenSharing ? (
+        renderInCallScreen()
+      ) : inCall && isScreenSharing ? (
+        renderArloHome()
+      ) : inChat ? (
+        renderChatScreen()
+      ) : (
+        <>
+          {currentView === 'settings' && renderSettings()}
+          {currentView === 'home' && renderHome()}
+          {currentView === 'contact' && renderContact()}
+          {currentView === 'article' && renderArticle()}
+          {renderDrawer()}
+          {renderChatDrawer()}
+        </>
+      )}
+    </div>
+  );
+}
+</script>
+  
+  <script>
+    // Wait for all scripts to load, then render
+    window.addEventListener('load', function() {
+      // Give Babel a moment to process the previous script
+      setTimeout(function() {
+        try {
+          const rootElement = document.getElementById('root');
+          if (!rootElement) {
+            console.error('Root element not found');
+            document.body.innerHTML = '<div style="padding: 20px; color: red;">Error: Root element not found</div>';
+            return;
+          }
+          
+          if (typeof ReactDOM === 'undefined' || typeof React === 'undefined') {
+            console.error('React or ReactDOM not loaded');
+            rootElement.innerHTML = '<div style="padding: 20px; color: red;">Error: React not loaded. Check console for details.</div>';
+            return;
+          }
+          
+          if (typeof ArloSupportSimulator === 'undefined') {
+            console.error('ArloSupportSimulator component not defined');
+            rootElement.innerHTML = '<div style="padding: 20px; color: red;">Error: Component not defined. Check console for Babel compilation errors.</div>';
+            return;
+          }
+          
+          // Use React 18 createRoot if available, otherwise fallback to ReactDOM.render
+          if (ReactDOM.createRoot) {
+            const root = ReactDOM.createRoot(rootElement);
+            root.render(React.createElement(ArloSupportSimulator));
+          } else {
+            ReactDOM.render(React.createElement(ArloSupportSimulator), rootElement);
+          }
+        } catch (error) {
+          console.error('Error rendering component:', error);
+          const rootEl = document.getElementById('root');
+          if (rootEl) {
+            rootEl.innerHTML = '<div style="padding: 20px; color: red; font-family: monospace;">Error: ' + error.toString() + '<br><br>Stack: ' + (error.stack || 'N/A') + '</div>';
+          }
+        }
+      }, 500);
+    });
+  </script>
+</body>
+</html>
